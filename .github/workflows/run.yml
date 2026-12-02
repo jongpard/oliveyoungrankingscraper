@@ -1,8 +1,6 @@
 name: OY GDrive Runner
 
 on:
-  schedule:
-    - cron: "27 21 * * *" # 매일 KST 14:01 (UTC 05:01)
   workflow_dispatch:
 
 jobs:
@@ -37,8 +35,21 @@ jobs:
           scrapling install
           python -m playwright install --with-deps chromium
 
-      - name: Run scraper
-        run: python app.py
+      - name: Run scraper (실패 시 최대 3회 자동 재시도)
+        run: |
+          for i in 1 2 3; do
+            echo "=== 크롤링 시도 $i / 3 ==="
+            if python app.py; then
+              echo "크롤링 성공!"
+              exit 0
+            fi
+            if [ $i -lt 3 ]; then
+              echo "실패했습니다. 30초 후 재시도합니다..."
+              sleep 300
+            fi
+          done
+          echo "3회 시도 모두 실패했습니다."
+          exit 1
 
       # 실패 시 디버깅용 (성공하면 작동 안 함)
       - name: Upload artifacts on failure
